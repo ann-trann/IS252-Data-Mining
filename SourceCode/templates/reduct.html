@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Phân tích Tập thô</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>    <style>
+        .mt-5 { margin-top: 4rem !important; }
+        #resultSection pre, 
+        #approximationResultSection pre, 
+        #dependencyResultSection pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            background-color: #f4f4f4;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 1em;
+            height: 1em;
+            border: 0.2em solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            border-top-color: #007bff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 5px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .result-card {
+            margin-bottom: 20px;
+        }
+        .nav-tabs {
+            margin-bottom: 15px;
+        }
+        .tab-content {
+            border-left: 1px solid #ddd;
+            border-right: 1px solid #ddd;
+            border-bottom: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 0 0 5px 5px;
+        }
+        .attribute-checkbox-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .selected-values {
+            margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .selected-value {
+            background-color: #f0f0f0;
+            padding: 5px 10px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+        }
+        .selected-value .remove-btn {
+            margin-left: 10px;
+            color: red;
+            cursor: pointer;
+        }
+        .hidden {
+            display: none;
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            vertical-align: text-bottom;
+            border: 0.2em solid currentColor;
+            border-right-color: transparent;
+            border-radius: 50%;
+            -webkit-animation: spinner-border .75s linear infinite;
+            animation: spinner-border .75s linear infinite;
+            margin-right: 5px;
+        }
+        @keyframes spinner-border {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <nav class="navbar navbar-expand-lg navbar-light bg-light mb-4"
+            style="position: fixed; top: 0; width: 100%; z-index: 1000;">
+            <div class="container-fluid" style="padding: 0;">
+                <div class="navbar-nav" style="display: flex; flex-direction: row; gap: 10px; padding-left: 0; margin-left: 0;">
+                    <a class="btn btn-outline-primary" href="/">Trang Chủ</a>
+                    <a class="btn btn-outline-primary" href="/correlation_analysis">Phân tích tương quan</a>
+                    <a class="btn btn-outline-primary" href="/association-rules">Luật kết hợp</a>
+                    <a class="btn btn-outline-primary" href="/reduct">Tập thô</a>
+                    <a class="btn btn-outline-primary" href="/naive-bayes">Naive Bayes</a>
+                    <a class="btn btn-outline-primary" href="/decision-tree">Cây quyết định</a>
+                    <a class="btn btn-outline-primary" href="/k-means">KMeans</a>
+                    <a class="btn btn-outline-primary" href="/kohonen">Kohonen</a>
+                </div>
+            </div>
+        </nav>
+
+        <h1 class="mb-4">Phân tích Tập thô</h1>
+
+        <!-- Upload Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">Tải lên dữ liệu</div>
+                    <div class="card-body">
+                        <input type="file" id="fileUpload" class="form-control" accept=".csv">
+                        <button onclick="uploadFile()" class="btn btn-primary mt-2">Tải lên</button>
+                    </div>
+                </div>
+            </div>
+        </div>        <!-- Data and Analysis Section -->
+        <div class="row" id="mainContent" style="display: none;">
+            <!-- Data Table -->
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">Dữ liệu</div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table id="dataTable" class="table table-striped">
+                                <thead id="tableHeader"></thead>
+                                <tbody id="tableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis Section -->
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">Phân tích</div>
+                    <div class="card-body">
+                        <!-- Tab Navigation -->
+                        <ul class="nav nav-tabs" id="roughSetTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="approximation-tab" data-bs-toggle="tab" data-bs-target="#approximation" type="button" role="tab">
+                                    Xấp xỉ tập hợp
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="dependency-tab" data-bs-toggle="tab" data-bs-target="#dependency" type="button" role="tab">
+                                    Phụ thuộc thuộc tính
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="reduct-tab" data-bs-toggle="tab" data-bs-target="#reduct-tab-content" type="button" role="tab">
+                                    Reduct và Luật
+                                </button>
+                            </li>
+                        </ul>
+
+                        <!-- Tab Content -->
+                        <div class="tab-content" id="roughSetTabContent">
+                            <!-- Approximation Tab -->
+                            <div class="tab-pane fade show active" id="approximation" role="tabpanel">
+                                <div class="mb-3">
+                                    <label for="approx-decision-attr" class="form-label">Thuộc tính quyết định</label>
+                                    <select class="form-select" id="approx-decision-attr"></select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="approx-target-class" class="form-label">Giá trị lớp mục tiêu</label>
+                                    <select class="form-select" id="approx-target-class"></select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Thuộc tính điều kiện</label>
+                                    <div id="approx-cond-attrs" class="attribute-checkbox-container"></div>
+                                </div>                                <button id="approx-button" onclick="runApproximationAnalysis()" class="btn btn-success w-100">
+                                    Tính xấp xỉ
+                                </button>
+                            </div>
+
+                            <!-- Dependency Tab -->
+                            <div class="tab-pane fade" id="dependency" role="tabpanel">
+                                <div class="mb-3">
+                                    <label for="dep-decision-attr" class="form-label">Thuộc tính quyết định</label>
+                                    <select class="form-select" id="dep-decision-attr"></select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Thuộc tính điều kiện</label>
+                                    <div id="dep-cond-attrs" class="attribute-checkbox-container"></div>
+                                </div>                                <button id="dep-button" onclick="runDependencyAnalysis()" class="btn btn-success w-100">
+                                    Tính phụ thuộc thuộc tính
+                                </button>
+                            </div>
+
+                            <!-- Reduct Tab -->
+                            <div class="tab-pane fade" id="reduct-tab-content" role="tabpanel">
+                                <div class="mb-3">
+                                    <label for="reduct-decision-attr" class="form-label">Thuộc tính quyết định</label>
+                                    <select class="form-select" id="reduct-decision-attr"></select>
+                                </div>                                <button id="reduct-button" onclick="analyzeRoughSet()" class="btn btn-success w-100">
+                                    Tìm Reduct và Luật quyết định
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>        <!-- Results Section -->
+        <div class="row mt-4">
+            <!-- Approximation Results -->
+            <div id="approximationResultSection" class="col-12" style="display: none;">
+                <div class="card result-card">
+                    <div class="card-header">Kết quả xấp xỉ tập hợp</div>
+                    <div class="card-body">
+                        <div class="card mb-3">
+                            <div class="card-header">Xấp xỉ dưới và trên</div>
+                            <div class="card-body">
+                                <pre id="approximationResult"></pre>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">Độ chính xác</div>
+                            <div class="card-body">
+                                <pre id="approximationAccuracy"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dependency Results -->            <div id="dependencyResultSection" class="col-12" style="display: none;">
+                <div class="card result-card">
+                    <div class="card-header">Kết quả phụ thuộc thuộc tính</div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-12 mb-3">
+                                <div class="card">
+                                    <div class="card-header">Kết quả tổng hợp</div>
+                                    <div class="card-body">
+                                        <pre id="dependencyResult"></pre>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="card">
+                                    <div class="card-header">Các bước tính toán chi tiết</div>
+                                    <div class="card-body">
+                                        <pre id="dependencySteps" style="white-space: pre-wrap;"></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>            <!-- Reduct Results -->            <div id="resultSection" class="col-12" style="display: none;">
+                <!-- Phân tích ma trận phân biệt và Reduct -->
+                <div class="card result-card">
+                    <div class="card-header">Rút gọn</div>
+                    <div class="card-body">
+                        <pre id="reduct" class="styled-output"></pre>
+                    </div>
+                </div>
+
+                <!-- Luật quyết định -->
+                <div class="card result-card">
+                    <div class="card-header">Luật có độ chính xác 100%</div>
+                    <div class="card-body">
+                        <pre id="rules" class="styled-output"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentFilePath = '';
+        let dataColumns = [];
+        let uniqueValues = {};        function uploadFile() {
+            const fileInput = document.getElementById('fileUpload');
+            const file = fileInput.files[0];
+            if (!file) {
+                alert('Vui lòng chọn file để tải lên');
+                return;
+            }
+
+            // Kiểm tra file CSV
+            if (!file.name.toLowerCase().endsWith('.csv')) {
+                alert('Vui lòng chọn file CSV');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Show loading indicator or disable buttons during upload
+            document.getElementById('mainContent').style.display = 'none';
+            document.getElementById('approximationResultSection').style.display = 'none';
+            document.getElementById('dependencyResultSection').style.display = 'none';
+            document.getElementById('resultSection').style.display = 'none';
+
+            // Hiển thị thông báo đang tải
+            const uploadButton = document.querySelector('button[onclick="uploadFile()"]');
+            const originalUploadText = uploadButton.textContent;
+            uploadButton.innerHTML = '<span class="loading-spinner"></span> Đang tải...';
+            uploadButton.disabled = true;
+
+            console.log('Đang tải lên file:', file.name);
+
+            axios.post('/upload', formData)
+                .then(response => {
+                    currentFilePath = response.data.filepath;
+                    dataColumns = response.data.columns;
+                    
+                    console.log('File đã tải lên thành công:', {
+                        filePath: currentFilePath,
+                        columns: dataColumns,
+                        recordCount: response.data.data.length,
+                    });
+                    
+                    // Log sample data để kiểm tra định dạng
+                    if (response.data.data.length > 0) {
+                        console.log('Dữ liệu mẫu:', response.data.data[0]);
+                    }
+                    
+                    displayData(response.data);
+                    
+                    // Find unique values for each column
+                    findUniqueValues(response.data.data);
+                    
+                    // Populate attribute selectors
+                    populateAttributeSelectors();
+                    
+                    // Reset any previously selected options or results
+                    resetAnalysisOptions();
+                    
+                    // Show analysis section
+                    document.getElementById('mainContent').style.display = 'flex';
+                })
+                .catch(error => {
+                    console.error('File upload error:', error);
+                    alert('Lỗi khi tải file: ' + (error.response?.data?.error || error.message));
+                })
+                .finally(() => {
+                    // Restore upload button
+                    uploadButton.innerHTML = originalUploadText;
+                    uploadButton.disabled = false;
+                });
+        }
+        
+        function resetAnalysisOptions() {
+            // Reset approximation tab
+            document.getElementById('approx-cond-attrs').innerHTML = '';
+            document.getElementById('approx-target-class').innerHTML = '';
+            
+            // Reset dependency tab
+            document.getElementById('dep-cond-attrs').innerHTML = '';
+            
+            // Hide all result sections
+            document.getElementById('approximationResultSection').style.display = 'none';
+            document.getElementById('dependencyResultSection').style.display = 'none'; 
+            document.getElementById('resultSection').style.display = 'none';
+        }
+
+        function displayData(data) {
+            // Display headers
+            const headerRow = document.getElementById('tableHeader');
+            headerRow.innerHTML = `<tr>${data.columns.map(col => `<th>${col}</th>`).join('')}</tr>`;
+
+            // Display data
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = data.data.map(row => 
+                `<tr>${data.columns.map(col => `<td>${row[col]}</td>`).join('')}</tr>`
+            ).join('');
+        }        function findUniqueValues(data) {
+            uniqueValues = {};
+            
+            if (!data || data.length === 0) {
+                console.warn('Không có dữ liệu để tìm giá trị duy nhất');
+                return;
+            }
+            
+            // Hiển thị sample data để debug
+            console.log('Sample data for findUniqueValues:', data[0]);
+            
+            dataColumns.forEach(col => {
+                try {
+                    // Kiểm tra cả tên cột gốc và tên cột đã chuẩn hóa
+                    const normalizedCol = col.replace(/\s+/g, '_').replace(/-/g, '_');
+                    console.log(`Tìm giá trị cho cột ${col} (chuẩn hóa: ${normalizedCol})`);
+                    
+                    // Lấy mẫu của dòng đầu tiên để debug
+                    if (data.length > 0) {
+                        console.log(`Giá trị của dòng đầu tiên: ${col}=${data[0][col]}, ${normalizedCol}=${data[0][normalizedCol]}`);
+                    }
+                    
+                    // Make sure we're handling potential missing values properly
+                    const values = data.map(row => {
+                        // Thử lấy từ cả key gốc và key đã chuẩn hóa
+                        if (row[col] !== undefined && row[col] !== null && row[col] !== '') {
+                            return row[col];
+                        } else if (row[normalizedCol] !== undefined && row[normalizedCol] !== null && row[normalizedCol] !== '') {
+                            return row[normalizedCol];
+                        }
+                        return null;
+                    }).filter(value => value !== undefined && value !== null && value !== '');
+                    
+                    uniqueValues[col] = [...new Set(values)];
+                    // Lưu giá trị cho cả tên gốc và tên chuẩn hóa
+                    uniqueValues[normalizedCol] = uniqueValues[col];
+                    
+                    console.log(`Tìm thấy ${uniqueValues[col].length} giá trị cho cột ${col}:`, uniqueValues[col]);
+                } catch (e) {
+                    console.error(`Lỗi khi tìm giá trị cho cột ${col}:`, e);
+                    uniqueValues[col] = [];
+                }
+            });
+        }
+
+        function populateAttributeSelectors() {
+            // Skip ID column if it exists
+            const featureColumns = dataColumns[0] === 'ID' ? dataColumns.slice(1) : dataColumns;
+            
+            // Populate decision attribute selectors (default to last column)
+            const decisionSelectors = [
+                document.getElementById('approx-decision-attr'),
+                document.getElementById('dep-decision-attr'),
+                document.getElementById('reduct-decision-attr')
+            ];
+            
+            decisionSelectors.forEach(selector => {
+                if (!selector) return;
+                
+                selector.innerHTML = '';
+                
+                // Thêm option mặc định
+                const defaultOption = document.createElement('option');
+                defaultOption.value = "";
+                defaultOption.textContent = "-- Chọn thuộc tính quyết định --";
+                selector.appendChild(defaultOption);
+                  featureColumns.forEach((col, index) => {
+                    const option = document.createElement('option');
+                    option.value = col;
+                    option.textContent = col;
+                    selector.appendChild(option);
+                });            });
+            
+            console.log('Khởi tạo các tùy chọn thuộc tính');
+            populateConditionAttributes();
+            updateTargetClassOptions();
+        }        function updateTargetClassOptions() {
+            const decisionAttr = document.getElementById('approx-decision-attr').value;
+            const targetClassSelector = document.getElementById('approx-target-class');
+            
+            if (!targetClassSelector) {
+                console.error('Không tìm thấy selector cho giá trị lớp mục tiêu');
+                return;
+            }
+            
+            targetClassSelector.innerHTML = '';
+            
+            if (!decisionAttr) {
+                targetClassSelector.innerHTML = '<option value="">Chọn thuộc tính quyết định trước</option>';
+                return;
+            }
+            
+            console.log(`Đang tìm giá trị cho thuộc tính quyết định: ${decisionAttr}`);
+            console.log('Các giá trị có sẵn:', uniqueValues);
+            
+            // Thử cả tên gốc và tên đã chuẩn hóa
+            const normalizedDecisionAttr = decisionAttr.replace(/\s+/g, '_').replace(/-/g, '_');
+            const values = uniqueValues[decisionAttr] || uniqueValues[normalizedDecisionAttr] || [];
+            
+            if (values.length === 0) {
+                console.warn('Không tìm thấy giá trị cho thuộc tính:', decisionAttr);
+                targetClassSelector.innerHTML = '<option value="">Không tìm thấy giá trị</option>';
+                return;
+            }
+            
+            // Thêm option mặc định
+            const defaultOption = document.createElement('option');
+            defaultOption.value = "";
+            defaultOption.textContent = "-- Chọn giá trị lớp mục tiêu --";
+            targetClassSelector.appendChild(defaultOption);
+            
+            // Use sorted values to ensure consistent display order
+            const sortedValues = [...values].sort();
+            sortedValues.forEach(value => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = value;
+                targetClassSelector.appendChild(option);
+            });
+            
+            console.log(`Đã cập nhật ${values.length} giá trị cho thuộc tính ${decisionAttr}:`, values);
+        }function populateConditionAttributes() {
+            const condAttrContainers = [
+                document.getElementById('approx-cond-attrs'),
+                document.getElementById('dep-cond-attrs')
+            ];
+            
+            condAttrContainers.forEach((container, idx) => {
+                if (!container) {
+                    console.error(`Container ${idx} không tồn tại`);
+                    return;
+                }
+                
+                container.innerHTML = '';
+                
+                // Get the decision attribute value from the specific tab
+                const decisionAttrSelector = idx === 0 ? 
+                    document.getElementById('approx-decision-attr') : 
+                    document.getElementById('dep-decision-attr');
+                
+                if (!decisionAttrSelector || !decisionAttrSelector.value) {
+                    console.warn('Không tìm thấy thuộc tính quyết định cho container:', container.id);
+                    container.innerHTML = '<div class="alert alert-warning">Vui lòng chọn thuộc tính quyết định trước</div>';
+                    return;
+                }
+                
+                // Thuộc tính quyết định
+                const decisionAttrValue = decisionAttrSelector.value;
+                console.log(`Bắt đầu tạo thuộc tính điều kiện cho tab ${idx}, thuộc tính quyết định: ${decisionAttrValue}`);
+                
+                // Filter out ID column and the decision attribute
+                // Kiểm tra cả tên chuẩn hóa của thuộc tính quyết định
+                const normalizedDecisionAttr = decisionAttrValue.replace(/\s+/g, '_').replace(/-/g, '_');
+                const conditionColumns = dataColumns.filter(col => 
+                    col !== 'ID' && 
+                    col !== decisionAttrValue &&
+                    col !== normalizedDecisionAttr);
+                
+                if (conditionColumns.length === 0) {
+                    container.innerHTML = '<div class="alert alert-warning">Không có thuộc tính điều kiện nào khả dụng</div>';
+                    return;
+                }
+                
+                console.log(`Thuộc tính điều kiện cho ${container.id}:`, conditionColumns);
+                
+                // Thêm dòng tiêu đề
+                const headerDiv = document.createElement('div');
+                headerDiv.className = 'mb-2';
+                headerDiv.innerHTML = '<strong>Chọn thuộc tính điều kiện:</strong>';
+                container.appendChild(headerDiv);
+                
+                conditionColumns.forEach(col => {
+                    const checkboxDiv = document.createElement('div');
+                    checkboxDiv.className = 'form-check form-check-inline';
+                    
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.id = `checkbox-${container.id}-${col.replace(/\s+/g, '_')}`;
+                    checkbox.className = 'form-check-input';
+                    checkbox.value = col;
+                    checkbox.checked = true;
+                    
+                    const label = document.createElement('label');
+                    label.className = 'form-check-label';
+                    label.htmlFor = checkbox.id;
+                    label.textContent = col;
+                    
+                    checkboxDiv.appendChild(checkbox);
+                    checkboxDiv.appendChild(label);
+                    container.appendChild(checkboxDiv);
+                });
+            });
+        }        // Event handler for all tabs
+        document.querySelectorAll('#roughSetTabs .nav-link').forEach(tab => {
+            tab.addEventListener('click', function() {
+                // Reset validation states when changing tabs
+                document.getElementById('approximationResultSection').style.display = 'none';
+                document.getElementById('dependencyResultSection').style.display = 'none';
+                document.getElementById('resultSection').style.display = 'none';
+                
+                // Cập nhật lại các giá trị cho các tab
+                const tabId = this.id;
+                console.log(`Tab ${tabId} được chọn`);
+                
+                // Đồng bộ thuộc tính quyết định giữa các tab
+                if (tabId === 'approximation-tab') {
+                    // Đảm bảo đồng bộ từ tab xấp xỉ tập hợp
+                    syncDecisionAttributes('approx-decision-attr');
+                    
+                    // Đảm bảo cập nhật ngay lập tức giá trị lớp mục tiêu
+                    setTimeout(() => {
+                        updateTargetClassOptions();
+                        populateConditionAttributes();
+                    }, 50);
+                } else if (tabId === 'dependency-tab') {
+                    // Đồng bộ từ tab phụ thuộc thuộc tính
+                    syncDecisionAttributes('dep-decision-attr');
+                    
+                    // Cập nhật thuộc tính điều kiện
+                    setTimeout(() => {
+                        populateConditionAttributes();
+                    }, 50);
+                } else if (tabId === 'reduct-tab') {
+                    syncDecisionAttributes('reduct-decision-attr');
+                }
+            });
+        });
+        
+        // Event handler for decision attribute change
+        document.querySelectorAll('#approx-decision-attr, #dep-decision-attr').forEach(selector => {
+            selector.addEventListener('change', function() {
+                populateConditionAttributes();
+                if (this.id === 'approx-decision-attr') {
+                    updateTargetClassOptions();
+                }
+            });
+        });
+          // Synchronize decision attribute selection between tabs
+        function syncDecisionAttributes(sourceId) {
+            const sourceSelector = document.getElementById(sourceId);
+            if (!sourceSelector) {
+                console.error('Không tìm thấy selector nguồn:', sourceId);
+                return;
+            }
+              const sourceValue = sourceSelector.value;
+            console.log(`Đồng bộ thuộc tính quyết định từ ${sourceId} với giá trị: ${sourceValue}`);
+            
+            // Chỉ đồng bộ khi có một giá trị hợp lệ được chọn
+            if (!sourceValue) {
+                console.log('Không có giá trị thuộc tính quyết định được chọn, bỏ qua đồng bộ');
+                return;
+            }
+            
+            // Map of all decision attribute selectors
+            const selectors = {
+                'approx-decision-attr': document.getElementById('approx-decision-attr'),
+                'dep-decision-attr': document.getElementById('dep-decision-attr'),
+                'reduct-decision-attr': document.getElementById('reduct-decision-attr')
+            };
+            
+            // Update all selectors except the source
+            Object.entries(selectors).forEach(([id, selector]) => {
+                if (id !== sourceId && selector) {
+                    console.log(`Cập nhật ${id} từ ${selector.value} thành ${sourceValue}`);
+                    selector.value = sourceValue;
+                }
+            });
+            
+            // Update condition attributes and target class based on the new decision attribute
+            populateConditionAttributes();
+            
+            // Chỉ cập nhật giá trị lớp mục tiêu nếu đang ở tab xấp xỉ tập hợp
+            if (document.getElementById('approximation-tab').classList.contains('active')) {
+                console.log('Đang ở tab xấp xỉ tập hợp, cập nhật giá trị lớp mục tiêu');
+                updateTargetClassOptions();
+            }
+            
+            // Log the current state after synchronization
+            console.log('Trạng thái thuộc tính quyết định sau khi đồng bộ:', {
+                'approx': document.getElementById('approx-decision-attr')?.value,
+                'dep': document.getElementById('dep-decision-attr')?.value,
+                'reduct': document.getElementById('reduct-decision-attr')?.value
+            });
+        }
+        
+        // Add event listeners to synchronize decision attributes
+        document.getElementById('approx-decision-attr').addEventListener('change', () => syncDecisionAttributes('approx-decision-attr'));
+        document.getElementById('dep-decision-attr').addEventListener('change', () => syncDecisionAttributes('dep-decision-attr'));
+        document.getElementById('reduct-decision-attr').addEventListener('change', () => syncDecisionAttributes('reduct-decision-attr'));
+
+        function getSelectedCondAttributes(containerId) {
+            return Array.from(
+                document.querySelectorAll(`#${containerId} input:checked`)
+            ).map(checkbox => checkbox.value);
+        }        function runApproximationAnalysis() {
+            if (!currentFilePath) {
+                alert('Vui lòng tải lên dữ liệu trước khi phân tích');
+                return;
+            }
+
+            const decisionAttr = document.getElementById('approx-decision-attr').value;
+            const targetClass = document.getElementById('approx-target-class').value;
+            const condAttrs = getSelectedCondAttributes('approx-cond-attrs');
+
+            console.log('Tính xấp xỉ với:', {
+                decisionAttr,
+                targetClass,
+                condAttrs,
+                uniqueValues: uniqueValues[decisionAttr]
+            });
+
+            if (!decisionAttr) {
+                alert('Vui lòng chọn thuộc tính quyết định');
+                return;
+            }
+            
+            if (!targetClass) {
+                alert('Vui lòng chọn giá trị lớp mục tiêu');
+                return;
+            }
+            
+            if (condAttrs.length === 0) {
+                alert('Vui lòng chọn ít nhất một thuộc tính điều kiện');
+                return;
+            }            // Show loading indicator
+            document.getElementById('approximationResultSection').style.display = 'none';
+            document.getElementById('dependencyResultSection').style.display = 'none';
+            document.getElementById('resultSection').style.display = 'none';
+            
+            const button = document.getElementById('approx-button');
+            const originalText = button.textContent;
+            button.innerHTML = '<span class="loading-spinner"></span> Đang tính...';
+            button.disabled = true;
+            
+            // Chuẩn hóa tên thuộc tính giống như backend
+            const normalizedDecisionAttr = decisionAttr.replace(/\s+/g, '_').replace(/-/g, '_');
+            const normalizedCondAttrs = condAttrs.map(attr => attr.replace(/\s+/g, '_').replace(/-/g, '_'));
+            
+            axios.post('/run-approximation', { 
+                filepath: currentFilePath,
+                decision_attr: normalizedDecisionAttr,
+                target_class: targetClass,
+                cond_attrs: normalizedCondAttrs
+            })
+            .then(response => {
+                document.getElementById('approximationResult').textContent = response.data.approximations.formatted;
+                document.getElementById('approximationAccuracy').textContent = response.data.approximations.formatted_accuracy;
+                document.getElementById('approximationResultSection').style.display = 'block';
+            })
+            .catch(error => {
+                const errorMessage = error.response?.data?.error || error.message;
+                console.error('Approximation analysis error:', errorMessage);
+                alert('Lỗi khi phân tích xấp xỉ: ' + errorMessage);
+            })
+            .finally(() => {
+                // Restore button state
+                button.innerHTML = originalText;
+                button.disabled = false;
+            });
+        }        function runDependencyAnalysis() {
+            if (!currentFilePath) {
+                alert('Vui lòng tải lên dữ liệu trước khi phân tích');
+                return;
+            }
+
+            const decisionAttr = document.getElementById('dep-decision-attr').value;
+            const condAttrs = getSelectedCondAttributes('dep-cond-attrs');
+
+            console.log('Tính phụ thuộc thuộc tính với:', {
+                decisionAttr,
+                condAttrs
+            });
+
+            if (!decisionAttr) {
+                alert('Vui lòng chọn thuộc tính quyết định');
+                return;
+            }
+            
+            if (condAttrs.length === 0) {
+                alert('Vui lòng chọn ít nhất một thuộc tính điều kiện');
+                return;
+            }
+            
+            // Show loading indicator
+            document.getElementById('approximationResultSection').style.display = 'none';
+            document.getElementById('dependencyResultSection').style.display = 'none';
+            document.getElementById('resultSection').style.display = 'none';
+            
+            const button = document.getElementById('dep-button');
+            const originalText = button.textContent;
+            button.innerHTML = '<span class="loading-spinner"></span> Đang tính...';
+            button.disabled = true;
+            
+            // Chuẩn hóa tên thuộc tính giống như backend
+            const normalizedDepDecisionAttr = decisionAttr.replace(/\s+/g, '_').replace(/-/g, '_');
+            const normalizedDepCondAttrs = condAttrs.map(attr => attr.replace(/\s+/g, '_').replace(/-/g, '_'));
+            
+            axios.post('/run-dependency', { 
+                filepath: currentFilePath,
+                decision_attr: normalizedDepDecisionAttr,
+                cond_attrs: normalizedDepCondAttrs
+            })
+            .then(response => {
+                // Hiển thị kết quả phụ thuộc thuộc tính
+                document.getElementById('dependencyResult').textContent = response.data.dependency.formatted;
+                
+                // Hiển thị chi tiết các bước tính toán
+                if (response.data.dependency.details) {
+                    document.getElementById('dependencySteps').textContent = response.data.dependency.details;
+                } else {
+                    document.getElementById('dependencySteps').textContent = "Không có thông tin chi tiết về các bước tính";
+                }
+                
+                document.getElementById('approximationResultSection').style.display = 'none';
+                document.getElementById('dependencyResultSection').style.display = 'block';
+                document.getElementById('resultSection').style.display = 'none';
+            })
+            .catch(error => {
+                const errorMessage = error.response?.data?.error || error.message;
+                console.error('Dependency analysis error:', errorMessage);
+                alert('Lỗi khi phân tích phụ thuộc thuộc tính: ' + errorMessage);
+            })
+            .finally(() => {
+                // Restore button state
+                button.innerHTML = originalText;
+                button.disabled = false;
+            });
+        }        function analyzeRoughSet() {
+            if (!currentFilePath) {
+                alert('Vui lòng tải lên dữ liệu trước khi phân tích');
+                return;
+            }
+
+            const decisionAttr = document.getElementById('reduct-decision-attr').value;
+            
+            console.log('Tính reduct và luật với:', {
+                decisionAttr,
+                dataColumns,
+                uniqueValues: uniqueValues[decisionAttr]
+            });
+
+            if (!decisionAttr) {
+                alert('Vui lòng chọn thuộc tính quyết định');
+                return;
+            }
+
+            // Chuẩn hóa tên thuộc tính quyết định
+            const normalizedDecisionAttr = decisionAttr.replace(/\s+/g, '_').replace(/-/g, '_');
+            
+            // Kiểm tra xem thuộc tính quyết định có trong dữ liệu không (cả tên gốc và tên đã chuẩn hóa)
+            if (dataColumns.indexOf(decisionAttr) === -1 && dataColumns.indexOf(normalizedDecisionAttr) === -1) {
+                alert(`Lỗi: Thuộc tính quyết định '${decisionAttr}' không tồn tại trong dữ liệu. Các cột hiện có: ${dataColumns.join(', ')}`);
+                return;
+            }
+
+            // Show loading indicator
+            document.getElementById('approximationResultSection').style.display = 'none';
+            document.getElementById('dependencyResultSection').style.display = 'none';
+            document.getElementById('resultSection').style.display = 'none';
+            
+            const button = document.getElementById('reduct-button');
+            const originalText = button.textContent;
+            button.innerHTML = '<span class="loading-spinner"></span> Đang tính...';
+            button.disabled = true;
+            
+            axios.post('/run-reduct', { 
+                filepath: currentFilePath,
+                decision_attr: normalizedDecisionAttr 
+            })
+            .then(response => {
+                displayResults(response.data);
+                document.getElementById('approximationResultSection').style.display = 'none';
+                document.getElementById('dependencyResultSection').style.display = 'none';
+                document.getElementById('resultSection').style.display = 'block';
+            })
+            .catch(error => {
+                const errorMessage = error.response?.data?.error || error.message;
+                console.error('Reduct analysis error:', errorMessage);
+                alert('Lỗi khi phân tích reduct và luật quyết định: ' + errorMessage);
+            })
+            .finally(() => {
+                // Restore button state
+                button.innerHTML = originalText;
+                button.disabled = false;
+            });
+        }
+          function displayResults(results) {
+            console.log('Kết quả phân tích:', results);
+            
+            try {
+                // Không hiển thị lớp tương đương nữa
+
+                // Hiển thị các rút gọn
+                if (results.reducts && results.reducts.formatted) {
+                    document.getElementById('reduct').textContent = results.reducts.formatted;
+                } else {
+                    document.getElementById('reduct').textContent = "Không tìm thấy rút gọn";
+                }
+                
+                // Hiển thị các luật từ reducts
+                if (results.rules && results.rules.formatted) {
+                    document.getElementById('rules').textContent = results.rules.formatted;
+                } else {
+                    document.getElementById('rules').textContent = "Không tìm thấy luật quyết định 100%";
+                }
+            } catch (error) {
+                console.error('Lỗi khi hiển thị kết quả:', error);
+                alert('Lỗi khi hiển thị kết quả. Xem console để biết chi tiết.');
+            }
+        }
+        
+        // Hàm buộc cập nhật UI khi cần
+        function forceUIUpdate() {
+            // Đảm bảo đã chọn thuộc tính quyết định và cập nhật UI
+            const currentTab = document.querySelector('#roughSetTabs .nav-link.active').id;
+            console.log('Đang buộc cập nhật UI cho tab:', currentTab);
+            
+            if (currentTab === 'approximation-tab') {
+                updateTargetClassOptions();
+                populateConditionAttributes();
+            } else if (currentTab === 'dependency-tab') {
+                populateConditionAttributes();
+            }
+        }
+        
+        // Thêm nút refresh cho từng tab
+        document.addEventListener('DOMContentLoaded', function() {
+            // Thêm nút refresh cho tab xấp xỉ tập hợp
+            const approxForm = document.querySelector('#approximation-tab-content form');
+            if (approxForm) {
+                const refreshBtn = document.createElement('button');
+                refreshBtn.type = 'button';
+                refreshBtn.className = 'btn btn-sm btn-outline-secondary ml-2';
+                refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i> Làm mới';
+                refreshBtn.onclick = function() {
+                    updateTargetClassOptions();
+                    populateConditionAttributes();
+                };
+                
+                // Chèn nút vào form
+                const firstFormGroup = approxForm.querySelector('.form-group');
+                if (firstFormGroup) {
+                    firstFormGroup.appendChild(refreshBtn);
+                }
+            }
+            
+            // Thêm nút refresh cho tab phụ thuộc thuộc tính
+            const depForm = document.querySelector('#dependency-tab-content form');
+            if (depForm) {
+                const refreshBtn = document.createElement('button');
+                refreshBtn.type = 'button';
+                refreshBtn.className = 'btn btn-sm btn-outline-secondary ml-2';
+                refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i> Làm mới';
+                refreshBtn.onclick = function() {
+                    populateConditionAttributes();
+                };
+                
+                // Chèn nút vào form
+                const firstFormGroup = depForm.querySelector('.form-group');
+                if (firstFormGroup) {
+                    firstFormGroup.appendChild(refreshBtn);
+                }
+            }
+        });
+    </script>
+</body>
+</html>

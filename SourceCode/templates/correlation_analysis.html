@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Pre-processing Data</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        .mt-5 {
+            margin-top: 4rem !important;
+        }
+        .stats-table {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .alert-light {
+            color: #141619;
+            border-color: #636464;
+        }
+        .navbar-nav {
+            display: flex;
+            flex-direction: row;
+            gap: 10px;
+            padding-left: 0;
+            margin-left: 0;
+        }
+        .navbar .btn {
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <nav class="navbar navbar-expand-lg navbar-light bg-light mb-4"
+            style="position: fixed; top: 0; width: 100%; z-index: 1000;">
+            <div class="container-fluid" style="padding: 0;">
+                <div class="navbar-nav" style="display: flex; flex-direction: row; gap: 10px; padding-left: 0; margin-left: 0;">
+                    <a class="btn btn-outline-primary" href="/">Trang Chủ</a>
+                    <a class="btn btn-outline-primary" href="/correlation_analysis">Phân tích tương quan</a>
+                    <a class="btn btn-outline-primary" href="/association-rules">Luật kết hợp</a>
+                    <a class="btn btn-outline-primary" href="/reduct">Tập thô</a>
+                    <a class="btn btn-outline-primary" href="/naive-bayes">Naive Bayes</a>
+                    <a class="btn btn-outline-primary" href="/decision-tree">Cây quyết định</a>
+                    <a class="btn btn-outline-primary" href="/k-means">KMeans</a>
+                    <a class="btn btn-outline-primary" href="/kohonen">Kohonen</a>
+                </div>
+            </div>
+        </nav>
+
+        <h1 class="mb-4">Phân tích tương quan</h1>
+
+        <div class="row">
+            <div class="upload-data col-md-6">
+                <div class="card mb-4">
+                    <div class="card-header">Tải Dữ Liệu</div>
+                    <div class="card-body">
+                        <input type="file" id="fileUpload" class="form-control" accept=".csv">
+                        <button onclick="uploadFile()" class="btn btn-primary mt-2">Tải Lên</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" id="dataSection" style="display:none;">
+            <div class="col-md-7">
+                <div class="card mb-4">
+                    <div class="card-header">Dữ Liệu</div>
+                    <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                        <table id="dataTable" class="table table-striped">
+                            <thead id="tableHeader"></thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-5">
+                <div class="card mb-4">
+                    <div class="card-header">Phân Tích Tương Quan</div>
+                    <div class="card-body">
+                        <button onclick="runCorrelationAnalysis()" class="btn btn-success" id="runAnalysisBtn" disabled>
+                            Phân tích tương quan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" id="resultsSection" style="display:none;">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header">Kết Quả Phân Tích Tương Quan</div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <h5>Biểu Đồ Phân Tích</h5>
+                                <div id="correlationPlot"></div>
+                            </div>
+                            <div class="col-md-4">
+                                <h5>Thống Kê Chi Tiết</h5>
+                                <div id="correlationText"></div>
+                                <div class="mt-4">
+                                    <h6>THỐNG KÊ MÔ TẢ:</h6>
+                                    <div style="max-height: 300px; overflow-y: auto;">
+                                        <table class="table table-striped" id="statsTableContainer">
+                                            <!-- Bảng sẽ được tạo động bằng JavaScript -->
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let uploadedFilePath = '';
+        let columns = [];
+
+        function uploadFile() {
+            const fileInput = document.getElementById('fileUpload');
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+
+            axios.post('/upload', formData)
+                .then(response => {
+                    uploadedFilePath = response.data.filepath;
+
+                    const data = response.data.data;
+                    columns = response.data.columns;
+
+                    // Hiển thị header
+                    const headerRow = document.getElementById('tableHeader');
+                    headerRow.innerHTML = columns.map(col => `<th>${col}</th>`).join('');
+
+                    // Hiển thị dữ liệu
+                    const tableBody = document.getElementById('tableBody');
+                    tableBody.innerHTML = data.map(row =>
+                        `<tr>${columns.map(col => `<td>${row[col]}</td>`).join('')}</tr>`
+                    ).join('');
+
+                    // Hiển thị section dữ liệu
+                    document.getElementById('dataSection').style.display = 'flex';
+                    document.getElementById('resultsSection').style.display = 'none';
+                    document.getElementById('runAnalysisBtn').disabled = false;
+                })
+                .catch(error => {
+                    alert('Lỗi: ' + error.response.data.error);
+                });
+        }
+
+        function runCorrelationAnalysis() {
+            if (!uploadedFilePath) {
+                alert('Vui lòng tải lên dữ liệu trước');
+                return;
+            }
+
+            axios.post('/run-correlation-analysis', { filepath: uploadedFilePath })
+                .then(response => {
+                    const results = response.data;
+                    
+                    // Hiển thị biểu đồ
+                    document.getElementById('correlationPlot').innerHTML = `
+                        <img src="data:image/png;base64,${results.plot}" 
+                             alt="Biểu đồ phân tán" 
+                             style="width: 100%; max-width: 100%;">
+                    `;
+                    
+                    // Format và hiển thị kết quả thống kê
+                    document.getElementById('correlationText').innerHTML = `
+                        <div class="alert alert-light">
+                            <h6>1. Giá trị trung bình:</h6>
+                            <p>Trung bình ${results.detailed_stats.mean.x_label}: ${results.detailed_stats.mean.x.toFixed(4)}</p>
+                            <p>Trung bình ${results.detailed_stats.mean.y_label}: ${results.detailed_stats.mean.y.toFixed(4)}</p>
+
+                            <h6>2. Phương sai:</h6>
+                            <p>Phương sai ${results.detailed_stats.mean.x_label}: ${results.detailed_stats.variance.x.toFixed(4)}</p>
+                            <p>Phương sai ${results.detailed_stats.mean.y_label}: ${results.detailed_stats.variance.y.toFixed(4)}</p>
+
+                            <h6>3. Độ lệch chuẩn:</h6>
+                            <p>Độ lệch chuẩn ${results.detailed_stats.mean.x_label}: ${results.detailed_stats.std.x.toFixed(4)}</p>
+                            <p>Độ lệch chuẩn ${results.detailed_stats.mean.y_label}: ${results.detailed_stats.std.y.toFixed(4)}</p>
+
+                            <h6>4. Hiệp phương sai:</h6>
+                            <p>Hiệp phương sai ${results.detailed_stats.mean.x_label},${results.detailed_stats.mean.y_label}: ${results.detailed_stats.covariance.toFixed(4)}</p>
+
+                            <h6>5. Hệ số tương quan Pearson:</h6>
+                            <p>r = ${results.detailed_stats.correlation.toFixed(4)}</p>
+                            <p>p-value = ${results.detailed_stats.p_value.toFixed(4)}</p>
+
+                            <h6>6. Hệ số hồi quy:</h6>
+                            <p>b1 = ${results.detailed_stats.regression.b1.toFixed(4)}</p>
+                            <p>b1 * sigma_x / sigma_y = ${results.detailed_stats.regression.b1_normalized.toFixed(4)}</p>
+
+                            <h6>KIỂM ĐỊNH Ý NGHĨA THỐNG KÊ:</h6>
+                            <p>${results.detailed_stats.p_value < 0.05 ? 
+                                'Hệ số tương quan có ý nghĩa thống kê (p < 0.05)' : 
+                                'Hệ số tương quan không có ý nghĩa thống kê (p > 0.05)'}</p>
+
+                            <h6>ĐÁNH GIÁ MỨC ĐỘ TƯƠNG QUAN:</h6>
+                            <p>Mức độ tương quan: ${getMagnitude(Math.abs(results.detailed_stats.correlation))}</p>
+                            <p>Hướng tương quan: ${results.detailed_stats.correlation > 0 ? 'dương' : 'âm'}</p>
+                        </div>
+                    `;
+
+                    // Tạo bảng thống kê hoàn chỉnh
+                    const statsTableContainer = document.getElementById('statsTableContainer');
+                    statsTableContainer.innerHTML = `
+                        <thead>
+                            <tr>
+                                <th>Metric</th>
+                                <th>${results.x_col}</th>
+                                <th>${results.y_col}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${results.stats.map(stat => `
+                                <tr>
+                                    <td>${stat.Metric}</td>
+                                    <td>${typeof stat[results.x_col] === 'number' ? stat[results.x_col].toFixed(4) : stat[results.x_col]}</td>
+                                    <td>${typeof stat[results.y_col] === 'number' ? stat[results.y_col].toFixed(4) : stat[results.y_col]}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    `;
+
+                    // Hiển thị section kết quả
+                    document.getElementById('resultsSection').style.display = 'block';
+                })
+                .catch(error => {
+                    alert('Lỗi: ' + (error.response?.data?.error || error.message));
+                });
+        }
+
+        // Thêm hàm helper để xác định mức độ tương quan
+        function getMagnitude(correlation) {
+            if (correlation < 0.3) return 'yếu';
+            if (correlation < 0.5) return 'trung bình';
+            if (correlation < 0.7) return 'khá';
+            return 'mạnh';
+        }
+    </script>
+</body>
+</html>

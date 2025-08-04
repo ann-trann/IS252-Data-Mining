@@ -1,0 +1,15 @@
+Thời_tiết,Nhiệt_độ,Độ_ẩm,Gió,Lớp
+nắng,nóng,cao,không,N
+nắng,nóng,cao,không,N
+u_ám,nóng,cao,không,P
+mưa,ấm_áp,cao,không,P
+mưa,mát,vừa,không,P
+mưa,mát,vừa,có,N
+u_ám,mát,vừa,có,P
+nắng,ấm_áp,cao,không,N
+nắng,mát,vừa,không,P
+mưa,ấm_áp,vừa,không,P
+nắng,ấm_áp,vừa,có,P
+u_ám,ấm_áp,cao,có,P
+u_ám,nóng,vừa,không,P
+mưa,ấm_áp,cao,có,N

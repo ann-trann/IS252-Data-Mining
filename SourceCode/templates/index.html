@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Machine Learning Algorithms</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+            min-height: 100vh;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding-top: 80px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+            max-width: 800px;
+            width: 90%;
+        }
+
+        .title {
+            text-align: center;
+            color: #2d3748;
+            font-size: 2.2rem;
+            font-weight: 600;
+            margin-bottom: 40px;
+        }
+
+        .algorithms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        .algorithm-card {
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            text-decoration: none;
+            color: #2d3748;
+            transition: all 0.3s ease;
+            text-align: center;
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .algorithm-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            text-decoration: none;
+            color: white;
+        }
+
+        /* Hover colors for each algorithm */
+        .preprocess:hover { background-color: #8B5CF6; border-color: #8B5CF6; }
+        .association:hover { background-color: #06B6D4; border-color: #06B6D4; }
+        .reduct:hover { background-color: #10B981; border-color: #10B981; }
+        .naive-bayes:hover { background-color: #F59E0B; border-color: #F59E0B; }
+        .decision-tree:hover { background-color: #3B82F6; border-color: #3B82F6; }
+        .kmeans:hover { background-color: #EF4444; border-color: #EF4444; }
+        .kohonen:hover { background-color: #059669; border-color: #059669; }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 30px 20px;
+            }
+
+            .title {
+                font-size: 1.8rem;
+                margin-bottom: 30px;
+            }
+
+            .algorithms-grid {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+
+            .algorithm-card {
+                padding: 20px;
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="title">Chọn Thuật Toán Data Mining</h1>
+        
+        <div class="algorithms-grid">
+            <a href="/correlation_analysis" class="algorithm-card preprocess">
+                Phân tích tương quan
+            </a>
+
+            <a href="/association-rules" class="algorithm-card association">
+                Luật kết hợp
+            </a>
+
+            <a href="/reduct" class="algorithm-card reduct">
+                Tập thô
+            </a>
+
+            <a href="/naive-bayes" class="algorithm-card naive-bayes">
+                Naive Bayes
+            </a>
+
+            <a href="/decision-tree" class="algorithm-card decision-tree">
+                Cây quyết định
+            </a>
+
+            <a href="/k-means" class="algorithm-card kmeans">
+                K-Means
+            </a>
+
+            <a href="/kohonen" class="algorithm-card kohonen">
+                Kohonen
+            </a>
+        </div>
+    </div>
+</body>
+</html>
